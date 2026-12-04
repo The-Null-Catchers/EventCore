@@ -140,7 +140,14 @@ try {
   await page.setViewportSize({width: 390, height: 844});
   await open('Topics');
   await page.getByRole('heading', {name: 'Topic catalog'}).waitFor();
-  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  const size = await page.evaluate(() => {
+    const width = window.innerWidth;
+    const offenders = Array.from(document.querySelectorAll('body *'))
+      .filter((element) => element.getBoundingClientRect().right > width && !element.closest('nav,.table-wrap,pre'))
+      .map((element) => element.tagName + ' ' + element.className).slice(0, 12);
+    return {width, page: document.documentElement.scrollWidth, offenders};
+  });
+  assert(size.page <= size.width, 'Page overflow: ' + JSON.stringify(size));
   if (walkthrough) await walkthrough;
   await page.getByRole('button', {name: 'Sign out', exact: true}).click();
   await page.getByRole('heading', {name: 'Sign in', exact: true}).waitFor();
