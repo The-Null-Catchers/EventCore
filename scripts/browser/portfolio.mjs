@@ -50,7 +50,7 @@ try {
     ]) {
       await videoPage.goto(base + '/console/#' + route);
       await videoPage.getByRole('heading', {name: ready, exact: true}).first().waitFor();
-      if (route.startsWith('explorer')) await videoPage.getByText(/^Inspect /).first().click();
+      if (route.startsWith('explorer')) await videoPage.locator('summary').filter({hasText: /^Inspect /}).first().click();
       if (route === 'dlq') await videoPage.getByText('Inspect failure', {exact: true}).click();
       await new Promise((resolve) => setTimeout(resolve, 11_000));
     }
@@ -68,7 +68,7 @@ try {
   await capture('topics');
 
   await page.getByRole('link', {name: 'Open in Event Explorer'}).click();
-  const inspect = page.getByText(/^Inspect /).first();
+  const inspect = page.locator('summary').filter({hasText: /^Inspect /}).first();
   await inspect.click();
   await page.getByRole('heading', {name: 'Payload', exact: true}).waitFor();
   await page.getByText(/ORDER-001/).waitFor();
@@ -107,7 +107,7 @@ try {
   await capture('monitoring');
 
   await open('Topics');
-  await page.getByText('Create topic', {exact: true}).click();
+  await page.locator('summary').filter({hasText: /^Create topic$/}).click();
   await page.getByLabel('Name', {exact: true}).fill('browser-check');
   await page.getByLabel('Partitions (immutable)').fill('1');
   await page.getByRole('button', {name: 'Create topic', exact: true}).click();
