@@ -130,7 +130,7 @@ export async function webhooks(params) {
     const data = el('div');
     async function page(after = '') {
       await loadInto(data, async () => {
-        const result = await get(target + '/history?' + new URLSearchParams({after, limit: 25, event_id: event}));
+        const result = await get(target + '/history?' + new URLSearchParams({after, limit: '25', event_id: event}));
         const status = el('div');
         return el('div', {}, attempts(result.entries, true),
           paginated(status, cursors.length ? () => page(cursors.pop()) : undefined,

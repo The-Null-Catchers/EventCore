@@ -103,3 +103,88 @@ jobs:
         run: docker compose logs --no-color --tail=100 api postgres
       - if: always()
         run: docker compose down -v
+  console:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: eventcore-portfolio-ci
+      DEMO_ARTIFACTS: .portfolio-demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check and test console modules
+        run: |
+          npm ci --prefix packages/sdk-js --ignore-scripts
+          packages/sdk-js/node_modules/.bin/tsc --allowJs --checkJs --noEmit --target es2022 --module esnext --lib ES2023,DOM,DOM.Iterable apps/api/console/*.js
+          for source in apps/api/console/*.js; do node --input-type=module --check < "$source"; done
+          node --test scripts/browser/unit.mjs
+          go build -trimpath -o /tmp/eventcore ./apps/api
+      - name: Prepare isolated synthetic demo
+        run: |
+          python - <<'PY'
+          import base64, secrets
+          with open('.portfolio.env', 'w') as file:
+              for key, value in {
+                  'BOOTSTRAP_EMAIL': 'portfolio@example.com', 'BOOTSTRAP_PASSWORD': secrets.token_hex(20),
+                  'POSTGRES_PASSWORD': secrets.token_hex(20), 'COOKIE_SECURE': 'false',
+                  'WEBHOOK_ENCRYPTION_KEY': base64.b64encode(secrets.token_bytes(32)).decode(),
+                  'DEMO_WEBHOOK_SECRET': secrets.token_hex(32),
+              }.items():
+                  file.write(f'{key}={value}\n')
+          PY
+          docker compose --env-file .portfolio.env -f compose.yaml -f compose.portfolio.yaml up --build -d --wait --wait-timeout 180
+      - name: Exercise demo and browser workflows
+        run: |
+          mkdir -p .portfolio-demo
+          set -a
+          source .portfolio.env
+          set +a
+          PYTHONPATH=packages/sdk-python python scripts/portfolio_demo.py before | tee .portfolio-demo/before.txt
+          npm install --prefix scripts/browser --no-save --no-package-lock --ignore-scripts playwright@1.51.1
+          ./scripts/browser/node_modules/.bin/playwright install ffmpeg
+          RECORD_PORTFOLIO=1 node scripts/browser/portfolio.mjs
+      - name: Restart broker and verify persistence
+        run: |
+          set -a
+          source .portfolio.env
+          set +a
+          docker compose --env-file .portfolio.env -f compose.yaml -f compose.portfolio.yaml restart api
+          docker compose --env-file .portfolio.env -f compose.yaml -f compose.portfolio.yaml up -d --wait --wait-timeout 90
+          PYTHONPATH=packages/sdk-python python scripts/portfolio_demo.py after | tee .portfolio-demo/after.txt
+      - name: Record controlled benchmark and run provenance
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          {
+            echo "Checkout SHA: $(git rev-parse HEAD)"
+            echo "Source SHA: $SOURCE_SHA"
+            echo "Workflow: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            lscpu
+            df -T /tmp
+            go version
+            docker compose version
+          } > .portfolio-demo/environment.txt
+          EVENTCORE_BENCHMARK=1 go test -count=1 -v -run '^TestPortfolioWorkload$' ./internal/api | tee .portfolio-demo/benchmark.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portfolio-console-evidence
+          path: |
+            docs/images/portfolio/
+            .portfolio-demo/*.webm
+            .portfolio-demo/*.prom
+            .portfolio-demo/*.txt
+            .portfolio-demo/orders.jsonl
+          include-hidden-files: true
+          if-no-files-found: error
+      - if: failure()
+        run: docker compose --env-file .portfolio.env -f compose.yaml -f compose.portfolio.yaml logs --no-color --tail=100
+      - if: always()
+        run: docker compose --env-file .portfolio.env -f compose.yaml -f compose.portfolio.yaml down -v

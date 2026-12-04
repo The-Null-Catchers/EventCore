@@ -5,3 +5,6 @@ data
 **/dist
 **/__pycache__
 .acceptance.json
+.portfolio.env
+.portfolio-demo
+docs/images/portfolio

@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+import {chromium} from 'playwright';
+
+const base = process.env.EVENTCORE_URL || 'http://127.0.0.1:8080';
+const images = 'docs/images/portfolio';
+const recording = process.env.RECORD_PORTFOLIO === '1';
+await mkdir(images, {recursive: true});
+const browser = await chromium.launch({channel: process.env.CHROME_CHANNEL || 'chrome'});
+try {
+  const context = await browser.newContext({viewport: {width: 1440, height: 1000}, reducedMotion: 'reduce'});
+  let recordingContext;
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  async function open(title) {
+    await page.getByRole('navigation', {name: 'Console'}).getByRole('link', {name: title, exact: true}).click();
+    await page.getByRole('heading', {name: title, exact: true, level: 1}).waitFor();
+  }
+  async function capture(name) {
+    await page.screenshot({path: images + '/' + name + '.png', fullPage: true});
+    console.log('Captured ' + name);
+  }
+
+  await page.goto(base);
+  await page.getByLabel('Workspace').fill('portfolio-demo');
+  await page.getByLabel('Email').fill(process.env.BOOTSTRAP_EMAIL);
+  await page.getByLabel('Password').fill(process.env.BOOTSTRAP_PASSWORD);
+  await page.getByRole('button', {name: 'Sign in', exact: true}).click();
+  await page.getByRole('heading', {name: 'Broker', exact: true}).waitFor();
+  await page.getByText('22', {exact: true}).first().waitFor();
+  const cookie = (await context.cookies()).find((item) => item.name === 'eventcore_session');
+  assert.equal(cookie?.httpOnly, true);
+  assert.equal(await page.evaluate(() => localStorage.length), 0);
+  if (recording) {
+    recordingContext = await browser.newContext({
+      storageState: await context.storageState(),
+      viewport: {width: 1440, height: 1000},
+      recordVideo: {dir: '.portfolio-demo', size: {width: 1280, height: 888}},
+    });
+  }
+  const videoPage = recordingContext ? await recordingContext.newPage() : undefined;
+  // Run the recording alongside assertions on a separate page. Safe read-only console views.
+  const walkthrough = videoPage && (async () => {
+    for (const [route, ready] of [
+      ['overview', 'Broker'], ['topics?topic=orders', 'orders'], ['explorer?topic=orders', 'Event Explorer'],
+      ['groups?topic=orders&group=billing', 'Consumer Groups'], ['dlq', 'Dead Letter Queue'],
+      ['monitoring', 'Sample window'],
+    ]) {
+      await videoPage.goto(base + '/console/#' + route);
+      await videoPage.getByRole('heading', {name: ready, exact: true}).first().waitFor();
+      if (route.startsWith('explorer')) await videoPage.getByText(/^Inspect /).first().click();
+      if (route === 'dlq') await videoPage.getByText('Inspect failure', {exact: true}).click();
+      await new Promise((resolve) => setTimeout(resolve, 11_000));
+    }
+    const video = videoPage.video();
+    await recordingContext.close();
+    await video.saveAs('.portfolio-demo/walkthrough.webm');
+  })();
+  if (walkthrough) void walkthrough.catch(() => {});
+  await capture('overview');
+
+  await open('Topics');
+  await page.getByRole('link', {name: 'orders', exact: true}).click();
+  await page.getByRole('heading', {name: 'orders', exact: true}).waitFor();
+  await page.getByRole('columnheader', {name: 'High watermark'}).waitFor();
+  await capture('topics');
+
+  await page.getByRole('link', {name: 'Open in Event Explorer'}).click();
+  const inspect = page.getByText(/^Inspect /).first();
+  await inspect.click();
+  await page.getByRole('heading', {name: 'Payload', exact: true}).waitFor();
+  await page.getByText(/ORDER-001/).waitFor();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', {name: 'Export page (JSONL)', exact: true}).click();
+  assert.equal((await download).suggestedFilename(), 'orders-p0-0.jsonl');
+  await capture('explorer');
+
+  await page.goto(base + '/console/#groups?topic=orders&group=billing');
+  await page.getByRole('columnheader', {name: 'Committed next'}).waitFor();
+  assert.match(await page.getByRole('row').filter({has: page.getByRole('cell', {name: '0', exact: true})}).first().innerText(), /2/);
+  await capture('groups');
+
+  await open('Dead Letter Queue');
+  await page.getByText('Inspect failure', {exact: true}).click();
+  await page.getByText('Classification', {exact: true}).waitFor();
+  await capture('dlq');
+  await page.getByRole('link', {name: 'View delivery history'}).click();
+  await page.getByRole('cell', {name: 'retry', exact: true}).waitFor();
+  await page.getByRole('cell', {name: '500', exact: true}).first().waitFor();
+  await open('Dead Letter Queue');
+  await page.getByText('Inspect failure', {exact: true}).click();
+  await page.getByRole('button', {name: 'Discard record'}).click();
+  await page.getByRole('button', {name: 'Cancel', exact: true}).click();
+  await page.getByText('Open', {exact: true}).waitFor();
+  await page.getByRole('button', {name: 'Discard record'}).click();
+  await page.getByRole('button', {name: 'Confirm', exact: true}).click();
+  await page.getByText('discard · complete', {exact: true}).waitFor();
+  await page.getByText('Inspect failure', {exact: true}).click();
+  await page.getByRole('button', {name: 'Load audit history'}).click();
+  await page.getByRole('cell', {name: 'dlq.discard', exact: true}).waitFor();
+
+  await open('Monitoring');
+  await page.getByRole('img', {name: /^Consumer lag/}).waitFor();
+  await page.getByRole('img', {name: /^Publish throughput/}).waitFor();
+  await capture('monitoring');
+
+  await page.setViewportSize({width: 390, height: 844});
+  await open('Topics');
+  await page.getByRole('heading', {name: 'Topic catalog'}).waitFor();
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  if (walkthrough) await walkthrough;
+  await page.getByRole('button', {name: 'Sign out', exact: true}).click();
+  await page.getByRole('heading', {name: 'Sign in', exact: true}).waitFor();
+  assert.equal((await context.cookies()).some((item) => item.name === 'eventcore_session'), false);
+  assert.deepEqual(errors, []);
+  console.log('PASS: genuine browser login, live workspace views, JSONL download, confirmed DLQ resolution, audit, mobile layout and logout');
+} finally {
+  await browser.close();
+}
+

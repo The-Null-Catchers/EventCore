@@ -13,9 +13,9 @@ export class APIError extends Error {
 }
 
 export async function request(path, method = 'GET', body, format = 'json') {
-  const headers = {};
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (method !== 'GET' && principal?.csrf_token) headers['X-CSRF-Token'] = principal.csrf_token;
+  const headers = new Headers();
+  if (body !== undefined) headers.set('Content-Type', 'application/json');
+  if (method !== 'GET' && principal?.csrf_token) headers.set('X-CSRF-Token', principal.csrf_token);
   let response;
   try {
     response = await fetch(path, {method, headers, credentials: 'same-origin', redirect: 'error',
@@ -121,15 +121,16 @@ export function form(fields, label, submit) {
   return node;
 }
 export function details(label, ...children) { return el('details', {}, el('summary', {}, label), children); }
+let toastTimer;
 export function toast(message) {
-  const node = document.querySelector('#toast');
+  const node = /** @type {HTMLOutputElement} */ (document.querySelector('#toast'));
   node.textContent = message;
   node.hidden = false;
-  clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => { node.hidden = true; }, 4200);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { node.hidden = true; }, 4200);
 }
 export function confirmAction(message) {
-  const dialog = document.querySelector('#confirmation');
+  const dialog = /** @type {HTMLDialogElement} */ (document.querySelector('#confirmation'));
   if (dialog.open) return Promise.resolve(false);
   dialog.querySelector('#confirmation-message').textContent = message;
   dialog.returnValue = 'cancel';
