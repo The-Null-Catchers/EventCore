@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS users(id text PRIMARY KEY,email text UNIQUE NOT NULL,
 CREATE TABLE IF NOT EXISTS memberships(user_id text REFERENCES users(id),workspace_id text REFERENCES workspaces(id),role text NOT NULL CHECK(role IN ('owner','admin','developer','viewer')),PRIMARY KEY(user_id,workspace_id));
 CREATE TABLE IF NOT EXISTS sessions(token_hash text PRIMARY KEY,user_id text REFERENCES users(id),workspace_id text REFERENCES workspaces(id),csrf text NOT NULL,expires_at timestamptz NOT NULL);
 CREATE TABLE IF NOT EXISTS api_keys(id text PRIMARY KEY,workspace_id text REFERENCES workspaces(id),token_hash text UNIQUE NOT NULL,name text NOT NULL,scopes jsonb NOT NULL,expires_at timestamptz NOT NULL,revoked bool NOT NULL DEFAULT false,last_used_at timestamptz);
+CREATE INDEX IF NOT EXISTS api_key_workspace_cursor ON api_keys(workspace_id,id);
 CREATE TABLE IF NOT EXISTS consumer_groups(workspace_id text REFERENCES workspaces(id),topic text NOT NULL,name text NOT NULL,state jsonb NOT NULL,PRIMARY KEY(workspace_id,topic,name));
 CREATE TABLE IF NOT EXISTS webhooks(id text PRIMARY KEY,workspace_id text REFERENCES workspaces(id),topic text NOT NULL,url text NOT NULL,encrypted_secret text NOT NULL,max_attempts int NOT NULL,delay_seconds int NOT NULL,paused bool NOT NULL DEFAULT false);
 ALTER TABLE webhooks ADD COLUMN IF NOT EXISTS encrypted_headers text NOT NULL DEFAULT '';
@@ -62,6 +63,7 @@ ALTER TABLE webhooks ADD COLUMN IF NOT EXISTS header_names jsonb NOT NULL DEFAUL
 CREATE TABLE IF NOT EXISTS webhook_attempts(subscription_id text REFERENCES webhooks(id),event_id text NOT NULL,attempt jsonb NOT NULL,PRIMARY KEY(subscription_id,event_id));
 CREATE TABLE IF NOT EXISTS webhook_delivery_history(id bigserial PRIMARY KEY,subscription_id text NOT NULL REFERENCES webhooks(id),event_id text NOT NULL,attempt_number int NOT NULL CHECK(attempt_number>0),status text NOT NULL,attempt jsonb NOT NULL,recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),UNIQUE(subscription_id,event_id,attempt_number,status));
 CREATE INDEX IF NOT EXISTS webhook_history_cursor ON webhook_delivery_history(subscription_id,id);
+CREATE INDEX IF NOT EXISTS webhook_history_event_cursor ON webhook_delivery_history(subscription_id,event_id,id);
 CREATE TABLE IF NOT EXISTS schema_migrations(version text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now());
 DO $$ BEGIN
 IF NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version='webhook_history_v1') THEN
@@ -81,6 +83,7 @@ END $$;
 CREATE TABLE IF NOT EXISTS dlq_resolutions(workspace_id text REFERENCES workspaces(id),topic text NOT NULL,partition int NOT NULL CHECK(partition>=0),offset_id bigint NOT NULL CHECK(offset_id>=0),decision jsonb NOT NULL,PRIMARY KEY(workspace_id,topic,partition,offset_id));
 CREATE INDEX IF NOT EXISTS dlq_pending ON dlq_resolutions(workspace_id,topic,partition,offset_id) WHERE decision->>'status'='pending';
 CREATE TABLE IF NOT EXISTS audit(id bigserial PRIMARY KEY,workspace_id text NOT NULL,actor text NOT NULL,action text NOT NULL,resource text NOT NULL,ip text NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS dlq_audit_cursor ON audit(workspace_id,resource,id) WHERE action IN ('dlq.retry','dlq.discard');
 `)
 	if err != nil {
 		return err

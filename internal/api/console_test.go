@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/The-Null-Catchers/EventCore/internal/deadletters"
 	"github.com/The-Null-Catchers/EventCore/internal/metadata"
 	"github.com/The-Null-Catchers/EventCore/internal/storage"
 )
@@ -88,6 +89,36 @@ func TestConsoleKeyInventory(t *testing.T) {
 		w := request(h, http.MethodGet, "/v1/keys"+tc.query, tc.token, "")
 		if w.Code != tc.status || !strings.Contains(w.Body.String(), tc.match) || strings.Contains(w.Body.String(), "token") {
 			t.Fatalf("%s: %d %s", tc.token, w.Code, w.Body)
+		}
+	}
+}
+
+func TestConsoleDLQAuditAuthorization(t *testing.T) {
+	_, broker := apiFixture(t)
+	if err := broker.Create(storage.Topic{Workspace: "demo", Name: "orders.DLQ", Partitions: 1}); err != nil {
+		t.Fatal(err)
+	}
+	h := (&Server{Broker: broker, Auth: consoleAuth{}, DeadLetters: &deadletters.Manager{Broker: broker}}).Handler()
+	base := "/v1/topics/orders.DLQ/dead-letters/audit"
+	for _, tc := range []struct {
+		token, query string
+		status       int
+	}{
+		{"", "?partition=0&offset=0", 401},
+		{"read", "?partition=0&offset=0", 403},
+		{"other", "?partition=0&offset=0", 404},
+		{"admin", "?partition=0&offset=-1", 400},
+		{"admin", "?partition=1&offset=0", 400},
+		{"admin", "?partition=0&offset=0&after=-1", 400},
+		{"admin", "?partition=0&offset=3&after=1", 200},
+	} {
+		w := request(h, http.MethodGet, base+tc.query, tc.token, "")
+		if w.Code != tc.status {
+			t.Fatalf("%s as %s: %d %s", tc.query, tc.token, w.Code, w.Body)
+		}
+		if w.Code == 200 && (!strings.Contains(w.Body.String(), "demo / orders.DLQ/0/3") ||
+			!strings.Contains(w.Body.String(), "\"id\":2")) {
+			t.Fatal(w.Body)
 		}
 	}
 }

@@ -106,6 +106,37 @@ try {
   await page.getByRole('img', {name: /^Publish throughput/}).waitFor();
   await capture('monitoring');
 
+  await open('Topics');
+  await page.getByText('Create topic', {exact: true}).click();
+  await page.getByLabel('Name', {exact: true}).fill('browser-check');
+  await page.getByLabel('Partitions (immutable)').fill('1');
+  await page.getByRole('button', {name: 'Create topic', exact: true}).click();
+  await page.getByRole('heading', {name: 'browser-check', exact: true}).waitFor();
+  await page.goto(base + '/console/#producer?topic=browser-check');
+  await page.getByLabel('Event type').fill('order.test');
+  await page.getByLabel('Idempotency key').fill('browser-check-001');
+  await page.getByLabel('Payload (JSON)', {exact: true}).fill('{"synthetic":true}');
+  await page.getByRole('button', {name: 'Publish event', exact: true}).click();
+  await page.getByText('Appended', {exact: true}).waitFor();
+  await page.getByRole('button', {name: 'Publish event', exact: true}).click();
+  await page.getByText('Deduplicated', {exact: true}).waitFor();
+  await page.getByLabel('Event envelopes (JSON array)').fill('[{"type":"order.test","data":{}},{"type":"","data":{}}]');
+  await page.getByRole('button', {name: 'Publish batch', exact: true}).click();
+  await page.getByRole('heading', {name: 'Broker response · HTTP 200', exact: true}).waitFor();
+  await page.getByText(/^HTTP 400 · /).waitFor();
+  await page.getByText('Appended', {exact: true}).waitFor();
+
+  await open('API Keys');
+  await page.getByLabel('Name', {exact: true}).fill('browser-revocation');
+  await page.getByLabel('Scopes (comma separated)').fill('topic:browser-check:read');
+  await page.getByRole('button', {name: 'Create key', exact: true}).click();
+  await page.getByRole('heading', {name: 'New API key', exact: true}).waitFor();
+  await page.getByRole('button', {name: 'Dismiss secret', exact: true}).click();
+  const keyRow = page.getByRole('row').filter({hasText: 'browser-revocation'});
+  await keyRow.getByRole('button', {name: 'Revoke', exact: true}).click();
+  await page.getByRole('button', {name: 'Confirm', exact: true}).click();
+  await keyRow.getByText('Revoked', {exact: true}).waitFor();
+
   await page.setViewportSize({width: 390, height: 844});
   await open('Topics');
   await page.getByRole('heading', {name: 'Topic catalog'}).waitFor();
@@ -115,7 +146,7 @@ try {
   await page.getByRole('heading', {name: 'Sign in', exact: true}).waitFor();
   assert.equal((await context.cookies()).some((item) => item.name === 'eventcore_session'), false);
   assert.deepEqual(errors, []);
-  console.log('PASS: genuine browser login, live workspace views, JSONL download, confirmed DLQ resolution, audit, mobile layout and logout');
+  console.log('PASS: genuine browser login, live workspace views, JSONL download, confirmed DLQ resolution and audit, topic creation, single/batch publishing, key revocation, mobile layout and logout');
 } finally {
   await browser.close();
 }
