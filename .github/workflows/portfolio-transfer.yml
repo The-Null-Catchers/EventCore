@@ -1,0 +1,28 @@
+name: Transfer synthetic portfolio screenshots
+on:
+  push:
+    branches: [portfolio/eventcore-completion]
+    paths: [.github/workflows/portfolio-transfer.yml]
+permissions:
+  actions: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [overview, topics, explorer, groups, dlq, monitoring]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: portfolio-console-evidence
+          path: capture
+          github-token: ${{ github.token }}
+          run-id: 47339393321
+      - name: Transfer exact PNG bytes
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          file="capture/docs/images/portfolio/$IMAGE.png"
+          sha256sum "$file"
+          base64 -w 3072 "$file" | sed "s/^/EVENTCORE_SCREENSHOT /"
