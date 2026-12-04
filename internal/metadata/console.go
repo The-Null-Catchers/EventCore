@@ -51,7 +51,7 @@ type AuditEntry struct {
 
 func (d *DB) DeadLetterAudit(ctx context.Context, workspace, resource string, after int64, limit int) ([]AuditEntry, error) {
 	rows, err := d.SQL.QueryContext(ctx, `SELECT id,actor,action,created_at FROM audit
-WHERE workspace_id=$1 AND resource=$2 AND id>$3 AND action IN ('dlq.retry','dlq.discard') ORDER BY id LIMIT $4`, workspace, resource, after, limit)
+WHERE workspace_id=$1 AND resource=$2 AND id>$3 AND action IN ('attempt.dlq.retry','attempt.dlq.discard') ORDER BY id LIMIT $4`, workspace, resource, after, limit)
 	if err != nil {
 		return nil, err
 	}

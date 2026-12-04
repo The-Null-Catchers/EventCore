@@ -99,7 +99,7 @@ try {
   await page.getByText('discard · complete', {exact: true}).waitFor();
   await page.getByText('Inspect failure', {exact: true}).click();
   await page.getByRole('button', {name: 'Load audit history'}).click();
-  await page.getByRole('cell', {name: 'dlq.discard', exact: true}).waitFor();
+  await page.getByRole('cell', {name: 'attempt.dlq.discard', exact: true}).waitFor();
 
   await open('Monitoring');
   await page.getByRole('img', {name: /^Consumer lag/}).waitFor();

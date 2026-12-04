@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -21,7 +22,7 @@ func (consoleAuth) ListKeys(_ context.Context, workspace, _ string, _ int) ([]me
 }
 
 func (consoleAuth) DeadLetterAudit(_ context.Context, workspace, resource string, after int64, _ int) ([]metadata.AuditEntry, error) {
-	return []metadata.AuditEntry{{ID: after + 1, Actor: workspace + " / " + resource, Action: "dlq.discard"}}, nil
+	return []metadata.AuditEntry{{ID: after + 1, Actor: workspace + " / " + resource, Action: "attempt.dlq.discard"}}, nil
 }
 
 func TestConsoleGroupInventoryAndLease(t *testing.T) {
@@ -150,8 +151,9 @@ func TestConsolePostgresReadsAreScoped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Audit(ctx, p, "dlq.retry", "orders.DLQ/0/0", "127.0.0.1"); err != nil {
-		t.Fatal(err)
+	r := httptest.NewRequest(http.MethodPost, "/v1/topics/orders.DLQ/dead-letters/retry", nil)
+	if w := httptest.NewRecorder(); !(&Server{Auth: db}).audit(w, r, p, "dlq.retry", "orders.DLQ/0/0") {
+		t.Fatal(w.Code, w.Body)
 	}
 	for _, w := range []string{workspace, other} {
 		keys, err := db.ListKeys(ctx, w, "", 2)

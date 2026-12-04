@@ -83,7 +83,7 @@ END $$;
 CREATE TABLE IF NOT EXISTS dlq_resolutions(workspace_id text REFERENCES workspaces(id),topic text NOT NULL,partition int NOT NULL CHECK(partition>=0),offset_id bigint NOT NULL CHECK(offset_id>=0),decision jsonb NOT NULL,PRIMARY KEY(workspace_id,topic,partition,offset_id));
 CREATE INDEX IF NOT EXISTS dlq_pending ON dlq_resolutions(workspace_id,topic,partition,offset_id) WHERE decision->>'status'='pending';
 CREATE TABLE IF NOT EXISTS audit(id bigserial PRIMARY KEY,workspace_id text NOT NULL,actor text NOT NULL,action text NOT NULL,resource text NOT NULL,ip text NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
-CREATE INDEX IF NOT EXISTS dlq_audit_cursor ON audit(workspace_id,resource,id) WHERE action IN ('dlq.retry','dlq.discard');
+CREATE INDEX IF NOT EXISTS dlq_audit_cursor ON audit(workspace_id,resource,id) WHERE action IN ('attempt.dlq.retry','attempt.dlq.discard');
 `)
 	if err != nil {
 		return err
