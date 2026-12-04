@@ -1,52 +1,21 @@
 # EventCore portfolio roadmap
 
-Baseline reviewed on November 17, 2026. Repository roadmap published on November 18, 2026.
+EventCore focuses on an inspectable single-node broker. Partition records remain on disk and PostgreSQL stores metadata, offsets and delivery decisions.
 
-This roadmap applies to this repository and follows the shared Null Catchers portfolio plan. Verify the documented state against the current code and runs before starting work.
+## Implemented portfolio scope
 
-**Estimated initial demo effort** 45–75 hours for a developer familiar with the project. The estimate excludes external reviews, store accounts, target environment setup, and later milestones.
+- Embedded console for topics, records, producers, consumer groups, replay, webhook delivery, DLQ decisions, API keys and monitoring.
+- Synthetic order demo with partial commit, suffix redelivery, failed signed delivery, archive copy, JSONL export and restart assertions.
+- Browser tests and evidence capture, Go verification with PostgreSQL, SDK tests and bounded synthetic performance measurements.
+- Central glossary, ADRs, case study, developer guide and operations documentation.
 
-## Project priorities
+[Demo](docs/PORTFOLIO_DEMO.md) · [Verification evidence](docs/PORTFOLIO_EVIDENCE.md) · [Current implementation status](docs/STATUS.md)
 
-**Documented state** The disk event log uses CRC and fsync. The broker supports consumer fencing, partial commits, dead-letter queues, and replay. SDK acceptance includes restart. The broker is single-node, and the dashboard, OpenAPI, and administration remain roadmap items.
+## Release milestones
 
-**P0 — Demo** Demonstrate publishing and partial commits in a small client or console built on the existing API. Document the paths used for topics, partitions, reads, lag, and failed webhook delivery. Make expired offsets and stale leases understandable.
+- Verify the exact candidate revision against the full CI workflow and retain the evidence bundle.
+- Validate backup/restore and signed HTTPS delivery using the intended external network configuration.
+- Resolve licensing and attribution, and record release-specific limits and operating requirements.
+- Publish a tag or deploy only after project-owner authorization.
 
-**P1 — Validation and depth** Run two consumers, commit part of a batch, restart a consumer and the broker, and verify redelivery. Measure throughput and latency with a slow consumer and a full test disk, and document at-least-once limits.
-
-**P2 — Later** Add topic and member administration, password reset, and async SDK transports as demand warrants. Clustering is outside v0.1.
-
-**Acceptance criteria** Displayed offsets and lag match the broker. Acknowledged events survive restart according to the storage guarantees, and uncommitted events can be redelivered.
-
-**Demo scenario** Publish → consume → stop → redeliver → dead-letter queue → retry → replay to another topic. [STATUS](https://github.com/The-Null-Catchers/EventCore/blob/main/docs/STATUS.md), [PR #9](https://github.com/The-Null-Catchers/EventCore/pull/9).
-
-## Next milestones
-
-The [status record](docs/STATUS.md) covers partial commits and stale generation rejection. The [API documentation](docs/API.md) lists the available contracts.
-
-1. [x] Create a topic, one consumer group, and a synthetic five-event fixture using the current API.
-2. [x] Commit the first two events and restart the broker. Rejoin through a fresh SDK process, verify redelivery of the remaining three, reject the pre-restart commit, and verify the offsets and lag. The [acceptance script](scripts/acceptance.py) runs in two phases around the broker restart in [CI](.github/workflows/ci.yml).
-3. [ ] Attach the output and commit SHA to a release. State the single-node and at-least-once delivery limits.
-
-## Portfolio acceptance checklist
-
-- [ ] Another person can reproduce the primary workflow from a clean checkout using the README and test credentials or fixtures.
-- [ ] The demo tells one complete story with a defined user, problem, and saved result.
-- [ ] Tests cover the main flow, an important failure, and access boundaries when multiple accounts are involved.
-- [ ] Demo data is labeled synthetic and reproducible. Review screenshots and recordings for secrets and customer data.
-- [ ] Include four to six real screenshots where appropriate, a 60–120 second recording, and working links. Identify the revision used for capture.
-- [ ] The README describes implemented capabilities, setup, architecture, limits, tests, and the demo.
-- [ ] A short case study explains two engineering decisions, a considered alternative, and how the system handles an actual failure.
-- [ ] Release evidence records the commit SHA, CI, prerequisites, and limits. Performance data includes workload, hardware, and method.
-- [ ] Licensing and contributor attribution are settled before distribution. Choose the license for each repository individually.
-
-A hosted demo is optional. Code execution, server administration, and secret management can be demonstrated through a recording and a reproducible isolated environment. Keep public demo access scoped to the activities it needs.
-
-## Implementation and follow-up
-
-- Break P0 into tasks with expected behavior, acceptance criteria, and a suitable test.
-- Verify existing functionality first. Update this plan when evidence tied to a commit or PR closes a milestone.
-- Record the fixture source, the revision used for evidence, and the tested limits.
-- Review the final diff and verify required checks for its exact SHA before merging. Follow branch protection.
-- For documentation-only changes with no applicable workflow, verify content and links and record the checks actually performed.
-- Tie performance, security, and readiness claims to supporting evidence.
+Topic deletion, schema lifecycle, user provisioning and asynchronous transport are follow-up projects. Multi-node placement and failover require a separate storage and coordination architecture.

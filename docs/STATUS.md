@@ -1,6 +1,6 @@
 # Implementation and release status
 
-The upstream repository was empty on initial inspection. No existing architecture or implementation was replaced. The highest-priority gap was a real durable broker and producer/consumer correctness; work began there rather than a dashboard mockup.
+EventCore includes the single-process Go broker, PostgreSQL metadata, disk-backed event streams and a same-origin operations console. The current portfolio branch starts at `8668f8555fdf381e7cf176ad5bfe672ca2dd43b7`. See [portfolio evidence](PORTFOLIO_EVIDENCE.md) for checks against specific revisions.
 
 ## Evidence
 
@@ -28,7 +28,7 @@ The upstream repository was empty on initial inspection. No existing architectur
 | Real PostgreSQL sessions, keys and committed offsets | Environment-gated test; executed by CI |
 | Docker Compose → 10,000 SDK events → two members → rebalance → restart → replay | Dedicated GitHub Actions acceptance job |
 
-The local environment does not provide Docker or PostgreSQL. Local unit/integration tests use real disk logs and injected auth/metadata/HTTP dependencies where named above. CI status is the source of truth for external database/container evidence; a workflow file alone is not a passing result.
+CI runs PostgreSQL and Docker Compose acceptance separately from local tests that use real disk logs and injected dependencies. Refer to the run results for the revision being reviewed.
 
 ## Verified external run
 
@@ -38,17 +38,10 @@ The acceptance job uploads `broker-restart-evidence` after both phases pass. It 
 
 ## Required before tagging v0.1.0
 
-1. Complete and test a professional dashboard against these real APIs. No dashboard screenshots exist yet.
-2. Durable bounded producer idempotency is implemented, with scope/age/capacity/retention boundaries documented. Exact-SHA external CI evidence remains required before release.
-3. Explicit fenced processed-prefix commits are implemented alongside batch ack, with no automatic commit. Verify the new exact SHA in CI before release.
-4. Bounded timestamp/range cursor replay, replay-to-topic and JSONL page export are implemented. Durable DLQ retry/discard decisions are implemented. Server-persisted replay jobs and import remain open.
-5. Add WebSocket consumers and JS/Python asynchronous transport parity, with connection recovery tests.
-6. Encrypted custom headers, transactional per-attempt history, terminal 4xx classification and bounded Retry-After handling are implemented. Real external endpoint acceptance and history lifetime quotas remain open.
-7. Add topic update/delete with confirmation and auditing, schema version/lifecycle management and collision rules for user-created `.DLQ` names.
-8. Add user provisioning, role administration, workspace management and password-reset token/email flow. Membership isolation currently works, but owner provisioning is bootstrap-only.
-9. Workspace-scoped broker latency/throughput, group lag/expired-offset/lease metrics and durable webhook counters are implemented, with a least-privilege metrics scope and Prometheus scrape example. Add dashboard warning states, broker version/git SHA/system diagnostics, OpenTelemetry and a Prometheus/Grafana deployment profile.
-10. Add full OpenAPI, measured sustained/burst/slow-consumer load tests, storage growth results, SDK package/release automation, dependency scanning for Go and container images, and reproducible image digest pins.
-11. Run the complete requested 16-step workflow, including a real configured HTTP-500 endpoint and dashboard accuracy checks, then publish release notes/screenshots and tag v0.1.0.
+1. Confirm release checks and artifacts for the exact tag SHA, including an HTTPS webhook acceptance run outside the synthetic fixture.
+2. Verify backup and restore in the intended deployment, review image digest pins and dependency scanning, and settle licensing and contributor attribution.
+3. Review topic lifecycle and schema versioning, workspace/member administration, password reset and history lifetime quotas before broad self-service operation.
+4. Review transport/API scope for the release. WebSocket consumers, full OpenAPI, persistent replay jobs, event import and async SDK parity remain future work.
 
 ## Operational boundaries
 

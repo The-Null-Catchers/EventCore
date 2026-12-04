@@ -26,3 +26,9 @@ Broker/pull counters restart at zero and are never reconstructed from offsets. R
 Metrics snapshot each subsystem under its own locks; a scrape is not one transaction spanning all producers and consumers. Latency bucket/count/sum snapshots are internally coherent. Metadata collection has a two-second timeout. Storage/coordinator/metadata errors produce HTTP503 before any successful metrics response is emitted. Prometheus should alert on `up == 0` as well as rising lag and storage pressure.
 
 Useful PromQL: `rate(events_published_total[5m])`, `rate(bytes_published_total[5m])`, `sum(consumer_lag)`, `consumer_unavailable_events > 0`, and `histogram_quantile(0.95, sum by (le) (rate(publish_latency_seconds_bucket[5m])))`. Group label cardinality follows actual persisted groups; group lifecycle quotas remain a release hardening requirement.
+
+## Console sampling
+
+Overview combines process health, readiness and a workspace scrape. Broker appends, memberships and uptime are process-local. The partition log and committed offsets are durable, and recorded webhook attempt counters come from PostgreSQL. The filesystem capacity and pressure gauges describe the shared node volume.
+
+Monitoring takes a sample every five seconds while the screen is open. It shows 1, 5 or 15 minutes of observations available in the current tab, up to 180 samples. Throughput uses append count deltas over elapsed time. Mean publish latency uses the successful append sum delta divided by the corresponding count delta. Latency is unavailable for intervals without new appends, and counter resets interrupt the series. Webhook trends show durable cumulative outcome totals. Use Prometheus for history that persists across tab closes.

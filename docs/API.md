@@ -6,7 +6,7 @@ Configure both SDKs with the final API URL. HTTP redirects are rejected with `Ev
 
 Subscription callbacks explicitly settle their deliveries. Processing exceptions propagate to the caller; they are not transport failures and are not automatically retried. Both SDKs attempt to leave the consumer group when a subscription exits. A leave failure is reported after a normal stop, but does not replace an existing processing or transport exception.
 
-All routes except health/readiness/login require `Authorization: Bearer <api-key>` or the `eventcore_session` cookie. Cookie mutations also require `X-CSRF-Token`. Permissions are workspace-bound. Role owner/admin permits all operations, developer permits produce/consume/read, viewer permits read. API keys explicitly grant `topic:<name>:produce|consume|read`, wildcard topic equivalents, or `admin`.
+The public console shell at `/console/` contains static assets. All data routes except health/readiness/login require `Authorization: Bearer <api-key>` or the `eventcore_session` cookie. Cookie mutations also require `X-CSRF-Token`. Permissions are workspace-bound. Role owner/admin permits all operations, developer permits produce/consume/read, viewer permits read. API keys explicitly grant `topic:<name>:produce|consume|read`, wildcard topic equivalents, or `admin`.
 
 | Method and path | Body / query | Response | Permission |
 |---|---|---|---|
@@ -16,6 +16,7 @@ All routes except health/readiness/login require `Authorization: Bearer <api-key
 | POST `/v1/auth/login` | email, password, workspace | CSRF token and HttpOnly cookie | credentials |
 | GET `/v1/auth/me` | none | ID, workspace, role, CSRF token | authenticated |
 | POST `/v1/auth/logout` | none | ok; removes session | session + CSRF |
+| GET `/v1/keys` | after? (exclusive key ID) | keys[], next_cursor | admin |
 | POST `/v1/keys` | name, scopes[], expires_at (RFC3339, within one year) | id, raw token shown once | admin |
 | DELETE `/v1/keys/{id}` | none | ok; workspace-constrained revocation | admin |
 | GET `/v1/topics` | none | topics visible to read scope | read |
@@ -27,8 +28,9 @@ All routes except health/readiness/login require `Authorization: Bearer <api-key
 | GET `/v1/topics/{topic}/export` | same bounded range query as events | JSONL + cursor response headers | read |
 | POST `/v1/topics/{topic}/replay` | partition, offset, end_offset, target, replay_id, confirm:true, limit? (1..100 scanned), from_time?, until_time?, type?, key?, id? | copied receipts + cursor; partial progress on failure | source read + target produce |
 | GET `/v1/topics/{topic}/stream` | partition, offset? (default latest), type?; Last-Event-ID header | bounded SSE events and heartbeats | read |
+| GET `/v1/topics/{topic}/groups` | after? (exclusive group name) | groups[], next_cursor | consume |
 | POST `/v1/topics/{topic}/groups` | name, start: earliest or latest | 201 ok | admin |
-| GET `/v1/topics/{topic}/groups/{group}` | none | epoch, offsets, members, assignments, lag | consume |
+| GET `/v1/topics/{topic}/groups/{group}` | none | epoch, offsets, members, assignments, lag, partition lease details | consume |
 | POST `/v1/topics/{topic}/groups/{group}/join` | member | current snapshot/epoch | consume |
 | POST `/v1/topics/{topic}/groups/{group}/leave` | member | ok; invalidates outstanding generation | consume |
 | POST `/v1/topics/{topic}/groups/{group}/pull` | member, epoch, limit? (default100) | partition deliveries with events[], token, epoch | consume |
@@ -40,7 +42,13 @@ All routes except health/readiness/login require `Authorization: Bearer <api-key
 | GET `/v1/webhooks` | none | subscriptions in workspace; secret/header values omitted, header_names included | admin |
 | PATCH `/v1/webhooks/{id}` | paused | ok | admin |
 | GET `/v1/webhooks/{id}/attempts` | none | at most100 latest per-event attempt states | admin |
-| GET `/v1/webhooks/{id}/history` | after? (exclusive cursor, default0), limit? (1..100, default50) | entries, next_cursor, has_more; immutable delivery transitions | admin |
+| GET `/v1/webhooks/{id}/history` | after? (exclusive cursor, default0), limit? (1..100, default50), event_id? (exact) | entries, next_cursor, has_more; immutable delivery transitions | admin |
+
+## Console inventories
+
+Group names and API key inventories return up to 50 entries. Send the opaque `next_cursor` as `after` until it is empty. Group names are sorted within the selected workspace topic. The key list contains `id`, `name`, `scopes`, `expires_at`, `revoked` and nullable `last_used_at`. Raw tokens are returned once by the create route. Key digests never leave PostgreSQL.
+
+Group inspection also returns `partitions[]` with `partition`, `committed`, `high_watermark`, `oldest_offset`, `lag`, `unavailable`, `in_flight`, and `lease_expires_at` when an active lease exists. Delivery tokens only appear in authorized pull responses.
 
 ## Publish
 
@@ -105,6 +113,8 @@ Python: `client.scan(topic, partition, offset, end_offset=..., from_time=...)` a
 `GET /v1/topics/{topic.DLQ}/dead-letters?partition=0&offset=0&limit=100` requires DLQ read scope and returns `entries` (original DLQ event, optional decision, diagnostic for malformed records), `next_offset`, `end_offset`, `scanned`, and `done`. Range/time filters match the event explorer; limits apply to scanned records. Internal outbox payloads are never returned.
 
 `POST /v1/topics/{topic.DLQ}/dead-letters/retry` or `/discard` requires DLQ admin permission (retry also requires original-topic produce permission), CSRF for cookies, and `{"partition":0,"offset":0,"confirm":true}`. Returns the durable decision (`action`, `status`, actor, timestamps, and a new-event receipt for retry). Repeating the same action returns the saved result; a different action on an already resolved record returns 409. Audit attempts include the DLQ topic, partition and offset. Workspace comes from authentication.
+
+`GET /v1/topics/{topic.DLQ}/dead-letters/audit?partition=0&offset=0&after=0` requires admin access to the DLQ. Returns `entries[]` with `id`, `actor`, `action`, `created_at` and an empty or advancing `next_cursor`. Each page contains up to 50 audited attempts on that workspace/topic/partition/offset. An attempt can fail after its audit row is recorded. Use the DLQ entry's saved decision to verify completion. Audit entries exclude IP addresses and event payloads.
 
 Retry publishes the original type/key/data/headers to its original topic through normal schema/size validation, with a new ID/timestamp and `eventcore.dlq.*` provenance headers. All consumers of that topic can see it, including other webhooks; this is not a targeted webhook redelivery. Discard records a logical decision and preserves the append-only DLQ record until retention. Invalid/non-webhook DLQ envelopes return 400; unavailable metadata/storage returns 503; expired cursors return 416.
 

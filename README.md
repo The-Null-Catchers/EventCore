@@ -1,8 +1,16 @@
 # EventCore
 
-**Status: development baseline; v0.1.0 is not released.** A real single-node event log and delivery engine, built in Go. Events live in segmented disk files, never in PostgreSQL CRUD rows. PostgreSQL holds users, workspace membership, sessions, API key digests, committed group offsets, webhook subscriptions, attempts and audit records.
+EventCore is a self-hosted event streaming engine and operations console. Publish and inspect retained events, monitor consumer checkpoints, recover failed webhook deliveries, and replay data into another topic from one workspace.
 
-EventCore is intended for self-hosted event-driven services, IoT ingestion and replayable application streams. This repository prioritizes correctness and explicit failure behavior before the dashboard.
+The Go broker owns segmented disk logs. PostgreSQL stores authentication, committed offsets, delivery state and audit metadata. One process coordinates the broker and delivery worker.
+
+[Run the portfolio demo](docs/PORTFOLIO_DEMO.md) · [Developer guide](docs/DEVELOPER_GUIDE.md) · [API reference](docs/API.md) · [Architecture case study](docs/CASE_STUDY.md) · [Verification evidence](docs/PORTFOLIO_EVIDENCE.md)
+
+## Operations console
+
+Open **http://127.0.0.1:8080/** after startup. Sign in with the bootstrap workspace, email and password. The Overview and Monitoring screens require workspace admin access. The sidebar follows the signed-in role and the API enforces every permission.
+
+The console covers topic creation and partition bounds, bounded event inspection and JSONL export, replay, single and batch publishing, group offsets and leases, audited DLQ decisions, webhook history and API keys.
 
 ## What works
 
@@ -25,6 +33,7 @@ EventCore is intended for self-hosted event-driven services, IoT ingestion and r
 
 ```mermaid
 flowchart TD
+  Console["Same-origin browser console"] --> API
   SDK["SDK / CLI"] --> API["Authenticated Go API"]
   API --> Broker["Single broker engine"]
   API --> PG["PostgreSQL metadata"]
@@ -56,7 +65,7 @@ Put the generated values in `.env`, set `COOKIE_SECURE=false` **only for local H
 
 ```bash
 docker compose up --build -d --wait
-curl http://localhost:8080/ready
+curl --fail http://127.0.0.1:8080/ready
 ```
 
 Production requires a TLS reverse proxy, `COOKIE_SECURE=true`, encrypted backups of **both** log and metadata volumes, and restricted access to the host. The default Compose binding is loopback. The bootstrap password creates an owner only when that email does not exist; changing it does not reset an existing password. Remove bootstrap credentials from the deployed environment after provisioning (adjust Compose accordingly). Keep the encryption key stable or existing webhook secrets will be unreadable.
@@ -95,17 +104,13 @@ PYTHONPATH=packages/sdk-python python -m unittest discover -s packages/sdk-pytho
 
 Set `TEST_DATABASE_URL` for real PostgreSQL tests; without it those tests **skip**, rather than replacing PostgreSQL with a mock. CI runs these tests with PostgreSQL and separately starts Docker Compose, publishes 10,000 events using the Python SDK, checks offsets/key ordering/lag/two-member assignment, stops a member, drains and commits, restarts the broker and replays 10,001 retained events. It also copies a timestamp-filtered snapshot to an archive topic and checks safe page retry within the bounded idempotency window. The HTTP-500/retry/DLQ integration test injects a failing HTTP transport; a real external webhook endpoint test remains a release requirement.
 
+See the [developer guide](docs/DEVELOPER_GUIDE.md) for working Python and TypeScript publishing, consumption, partial commit, replay, export and signed webhook examples.
+
 Read [storage format](docs/STORAGE.md), [acceptance coverage and release gaps](docs/STATUS.md), and [security and operational limits](docs/SECURITY.md). Benchmarks are reproducible with `go test -bench . -benchmem ./internal/storage`; report your own filesystem and fsync behavior. No Kafka-scale throughput claim is made.
 
-## Before v0.1.0
+## Scope and release status
 
-The dashboard, WebSocket group consumers, server-persisted replay jobs, event import, DLQ retry/discard management, richer schema lifecycle, user/password-reset/role-management flows, safe topic deletion, disk-pressure warning UX, OpenTelemetry, full OpenAPI coverage, measured load scenarios and release screenshots/evidence remain open. This is not a complete production release. See the tracked gap list for acceptance work, rather than treating every prompt requirement as implemented.
-
-Future clustering would require persistent broker identity, coordinated partition leadership, follower replication, leader fencing and failover. None of those is simulated here. Redis is intentionally absent because it currently has no authoritative coordination role.
-
-DLQ records support audited admin retry/discard decisions via the public API and both SDKs. Retry republishes to the original topic; discard is logical. Durable outbox recovery and retention pins protect interrupted retry appends. See [API documentation](docs/API.md#dead-letter-decisions) for semantics and backup boundaries.
-
-[Operational metrics](docs/METRICS.md) expose actual broker appends, publish latency, partition bounds, consumer lag/leases/retention loss and durable webhook outcomes. A dedicated `metrics:read` key supports workspace-scoped scraping without administrative mutations.
+EventCore is a single-node development build. Disk and PostgreSQL backups, HTTPS ingress, restricted host access and ready checks are part of operating it. Application effects can repeat under at-least-once delivery. Read the [operational boundaries and release checklist](docs/STATUS.md) and [ADRs](docs/adr/README.md).
 
 ## Portfolio roadmap
 
