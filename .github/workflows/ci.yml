@@ -178,7 +178,7 @@ jobs:
           name: portfolio-console-evidence
           path: |
             docs/images/portfolio/
-            .portfolio-demo/*.webm
+            .portfolio-demo/walkthrough.webm
             .portfolio-demo/*.prom
             .portfolio-demo/*.txt
             .portfolio-demo/orders.jsonl

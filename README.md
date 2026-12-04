@@ -12,6 +12,10 @@ Open **http://127.0.0.1:8080/** after startup. Sign in with the bootstrap worksp
 
 The console covers topic creation and partition bounds, bounded event inspection and JSONL export, replay, single and batch publishing, group offsets and leases, audited DLQ decisions, webhook history and API keys.
 
+![EventCore Overview showing real broker health and workspace metrics in the synthetic portfolio demo](docs/images/portfolio/overview.png)
+
+[All six screenshots and the walkthrough](docs/PORTFOLIO_EVIDENCE.md#capture-environment-and-limits)
+
 ## What works
 
 - Topic creation, immutable partition counts and workspace-isolated namespaces.
