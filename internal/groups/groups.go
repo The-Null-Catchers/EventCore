@@ -31,8 +31,9 @@ type Member struct {
 }
 type Snapshot struct {
 	State
-	Members []Member      `json:"members"`
-	Lag     map[int]int64 `json:"lag"`
+	Members    []Member           `json:"members"`
+	Lag        map[int]int64      `json:"lag"`
+	Partitions []PartitionMetrics `json:"partitions"`
 }
 type Delivery struct {
 	Partition int             `json:"partition"`
@@ -181,13 +182,17 @@ func (c *Coordinator) snapshot(g *group) (Snapshot, error) {
 		s.Members = append(s.Members, m)
 	}
 	sort.Slice(s.Members, func(i, j int) bool { return s.Members[i].ID < s.Members[j].ID })
+	now := c.now()
 	for p, o := range g.state.Offsets {
 		bounds, err := c.broker.Bounds(g.state.Workspace, g.state.Topic, p)
 		if err != nil {
 			return s, err
 		}
-		s.Lag[p] = bounds.Next - o
+		v := partitionMetrics(g, p, o, bounds, now)
+		s.Lag[p] = v.Lag
+		s.Partitions = append(s.Partitions, v)
 	}
+	sort.Slice(s.Partitions, func(i, j int) bool { return s.Partitions[i].Partition < s.Partitions[j].Partition })
 	return s, nil
 }
 func (c *Coordinator) Join(w, t, n, id string) (Snapshot, error) {

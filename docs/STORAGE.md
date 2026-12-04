@@ -25,3 +25,12 @@ Metadata/log backups must be coordinated while publication and consumption are s
 ## Prepared DLQ appends
 
 A DLQ retry reserves its complete candidate envelope and exact target offset in PostgreSQL under the partition append mutex, before file append/fsync. If metadata success is ambiguous, the partition is fenced. A successful append with failed decision completion remains pinned against segment retention. Recovery reads pending rows one at a time before any serving, delivery or retention: an existing matching receipt completes metadata without appending, the current next offset appends the saved candidate, and a missing retained offset or conflicting receipt fails closed. IDs, input fingerprints and timestamps are checked. Completed decisions retain a small receipt and remove the candidate payload. Consumer/webhook delivery remains at least once; this does not provide transactional producer publishing or exactly-once application processing.
+
+## Coordinated backup and restore
+
+1. Stop producers and the broker so log appends, checkpoints and webhook transitions are quiescent. Leave PostgreSQL up for a consistent logical dump.
+2. Save a PostgreSQL dump and a complete snapshot or archive of the stopped broker's logs volume, preserving ownership and permissions. Keep the two items under one backup identifier. Preserve the matching webhook encryption key independently in a secure store.
+3. Restore both artifacts into a separate stopped deployment with compatible EventCore and PostgreSQL versions. Restore the encryption key and grant the broker its expected volume access before startup.
+4. Verify readiness, partition bounds, group offsets, exported sample IDs and pending DLQ decisions. A clone that will be used only for restore rehearsal should have no delivery egress. Treat filesystem errors or inconsistent metadata as recovery incidents before bringing traffic back.
+
+A restore may replay side effects from the checkpoint in the backup. Receivers and downstream consumers should keep their deduplication records in their own durable systems.

@@ -1,0 +1,9 @@
+# Isolated synthetic demo. Pair with compose.yaml under a separate Compose project.
+services:
+  api:
+    build:
+      args:
+        EVENTCORE_BUILD_TAGS: portfolio_demo
+    environment:
+      BOOTSTRAP_WORKSPACE: portfolio-demo
+      DEMO_WEBHOOK_SECRET: ${DEMO_WEBHOOK_SECRET:?Set a synthetic DEMO_WEBHOOK_SECRET}

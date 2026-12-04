@@ -3,7 +3,8 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /eventcore ./apps/api && mkdir -p /var/lib/eventcore && chown 10001:10001 /var/lib/eventcore
+ARG EVENTCORE_BUILD_TAGS=""
+RUN CGO_ENABLED=0 go build -tags="$EVENTCORE_BUILD_TAGS" -trimpath -ldflags='-s -w' -o /eventcore ./apps/api && mkdir -p /var/lib/eventcore && chown 10001:10001 /var/lib/eventcore
 FROM scratch
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /eventcore /eventcore

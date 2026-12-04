@@ -8,3 +8,5 @@ bin/
 packages/sdk-js/dist/
 *.egg-info/
 .acceptance.json
+.portfolio.env
+.portfolio-demo/

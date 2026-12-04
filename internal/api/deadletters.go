@@ -19,6 +19,10 @@ func (s *Server) deadLetters(w http.ResponseWriter, r *http.Request, p metadata.
 		fail(w, 400, deadletters.ErrInvalid)
 		return
 	}
+	if len(parts) == 5 && parts[4] == "audit" && r.Method == "GET" {
+		s.deadLetterAudit(w, r, p, topic)
+		return
+	}
 	if len(parts) == 4 && r.Method == "GET" {
 		q, err := scanQuery(r)
 		if err != nil {

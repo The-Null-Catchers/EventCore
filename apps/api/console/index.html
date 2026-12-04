@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>EventCore Console</title>
+  <link rel="stylesheet" href="/console/style.css">
+  <script type="module" src="/console/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <div id="app"></div>
+  <output id="toast" class="toast" role="status" hidden></output>
+  <dialog id="confirmation" aria-labelledby="confirmation-title">
+    <form method="dialog">
+      <h2 id="confirmation-title">Confirm action</h2>
+      <p id="confirmation-message"></p>
+      <div class="actions">
+        <button value="cancel" autofocus>Cancel</button>
+        <button class="danger" value="confirm">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+  <noscript>Enable JavaScript to use the EventCore console.</noscript>
+</body>
+</html>

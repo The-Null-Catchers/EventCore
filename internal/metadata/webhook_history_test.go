@@ -134,6 +134,14 @@ func TestPostgresWebhookHistoryAndEncryption(t *testing.T) {
 	if err != nil || len(page.Entries) != 5 {
 		t.Fatal("backfill", page, err)
 	}
+	filtered, err := db.EventDeliveryHistory(ctx, w, id, "legacy", 0, 2)
+	if err != nil || len(filtered.Entries) != 1 || filtered.Entries[0].EventID != "legacy" {
+		t.Fatal("filtered history", filtered, err)
+	}
+	filtered, err = db.EventDeliveryHistory(ctx, "other", id, "legacy", 0, 2)
+	if err != nil || len(filtered.Entries) != 0 {
+		t.Fatal("filtered history workspace isolation", filtered, err)
+	}
 	// Reject a history write after updating latest state: both writes must roll back.
 	fn := "reject_" + strings.ReplaceAll(storage.ID(), "-", "")
 	ddl := `CREATE FUNCTION ` + fn + `() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.subscription_id='` + id + `' AND NEW.event_id='rollback' THEN RAISE EXCEPTION 'test history failure'; END IF; RETURN NEW; END $$`

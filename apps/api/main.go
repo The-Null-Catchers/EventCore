@@ -80,7 +80,7 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		webhookWorker = &webhooks.Worker{Broker: broker, Groups: coordinator, Store: db, Key: key}
+		webhookWorker = &webhooks.Worker{Broker: broker, Groups: coordinator, Store: db, Key: key, Client: demoWebhookClient()}
 		workerDone := make(chan struct{})
 		defer func() { cancel(); <-workerDone }()
 		go func() {
@@ -117,7 +117,7 @@ func run() error {
 		}
 		return f.Sync()
 	}}
-	httpServer := &http.Server{Addr: env("HTTP_ADDR", ":8080"), Handler: server.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
+	httpServer := &http.Server{Addr: env("HTTP_ADDR", ":8080"), Handler: withConsole(server.Handler()), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	errs := make(chan error, 1)
 	go func() {
 		slog.Info("api starting", "address", httpServer.Addr, "version", "0.1.0-dev", "replication", false)
