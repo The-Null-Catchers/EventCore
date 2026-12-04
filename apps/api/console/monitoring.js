@@ -171,4 +171,3 @@ export async function monitoring() {
     panel('Sample window', el('div', {class: 'actions'}, el('label', {}, 'Time range', range),
       button('Sample now', sample, status), el('small', {}, 'Samples every 5s while this screen is open. History is kept in this browser tab.')), status), results);
 }
-

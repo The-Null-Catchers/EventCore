@@ -213,4 +213,3 @@ export async function keys() {
   void list();
   return el('div', {}, panel('Issue a credential', create), issued, inventory);
 }
-

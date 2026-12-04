@@ -87,4 +87,3 @@ window.addEventListener('hashchange', () => {
   if (location.hash !== '#content') render();
 });
 void start();
-

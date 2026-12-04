@@ -280,4 +280,3 @@ export async function groups(params) {
   void catalog();
   return root;
 }
-

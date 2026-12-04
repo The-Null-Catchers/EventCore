@@ -82,7 +82,7 @@ export function table(head, rows, message = 'No records found.') {
       el('tbody', {}, rows.map((row) => el('tr', {}, row.map((cell) => el('td', {}, cell ?? '—')))))));
 }
 export function field(label, name, opts = {}) {
-  const {options, value, multiline, ...attrs} = opts;
+  const {options, value, multiline, class: labelClass, ...attrs} = opts;
   let node;
   if (options) {
     node = el('select', {name, ...attrs}, options.map((option) => {
@@ -93,7 +93,7 @@ export function field(label, name, opts = {}) {
     node = el(multiline ? 'textarea' : 'input', {name, ...attrs});
   }
   if (value !== undefined) node.value = value;
-  return el('label', {}, label, node);
+  return el('label', {class: labelClass}, label, node);
 }
 export function button(label, action, status, options = {}) {
   const node = el('button', {type: 'button', ...options}, label);
@@ -151,4 +151,3 @@ export async function loadInto(root, render) {
     if (pendingLoads.get(root) === token) root.replaceChildren(notice(error.message, true));
   }
 }
-

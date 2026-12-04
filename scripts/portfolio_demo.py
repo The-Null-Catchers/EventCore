@@ -147,4 +147,3 @@ if __name__ == "__main__":
         {"before": before, "after": after}[sys.argv[1]](connection)
     finally:
         connection.request("DELETE", "/v1/keys/" + key_id)
-

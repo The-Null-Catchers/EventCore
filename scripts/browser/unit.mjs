@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {intervalValue, parseMetrics} from '../../apps/api/console/monitoring.js';
-import {safeInteger} from '../../apps/api/console/ui.js';
+import {request, safeInteger, session} from '../../apps/api/console/ui.js';
 
 test('Prometheus series aggregate partitions and distinguish delivery outcomes', () => {
   const values = parseMetrics([
@@ -29,3 +29,24 @@ test('offset validation refuses numbers JavaScript cannot represent exactly', ()
   for (const raw of [' ', '-1', '0.1', '9007199254740993']) assert.throws(() => safeInteger(raw, 'Offset'));
 });
 
+test('cookie mutations send the current CSRF value and report ambiguity without retry', async () => {
+  const original = globalThis.fetch;
+  let attempts = 0;
+  session({csrf_token: 'test-only-csrf'});
+  globalThis.fetch = async (path, options) => {
+    attempts++;
+    assert.equal(path, '/v1/topics/orders/events');
+    assert.equal(options.credentials, 'same-origin');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.headers.get('X-CSRF-Token'), 'test-only-csrf');
+    assert.equal(options.headers.get('Authorization'), null);
+    throw new TypeError('socket lost');
+  };
+  try {
+    await assert.rejects(request('/v1/topics/orders/events', 'POST', {type: 'order', data: {}}), /outcome may be unknown/);
+    assert.equal(attempts, 1);
+  } finally {
+    session(undefined);
+    globalThis.fetch = original;
+  }
+});
