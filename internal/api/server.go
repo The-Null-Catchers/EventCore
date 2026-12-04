@@ -229,6 +229,10 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		s.metrics(w, r, p)
 		return
 	}
+	if r.URL.Path == "/v1/keys" && r.Method == "GET" {
+		s.listKeys(w, r, p)
+		return
+	}
 	if r.URL.Path == "/v1/keys" && r.Method == "POST" {
 		if !Allowed(p, "*", "admin") {
 			fail(w, 403, errors.New("admin scope required"))
@@ -369,7 +373,24 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 			}
-			page, err := s.WebhookAdmin.DeliveryHistory(r.Context(), p.Workspace, segments[2], after, limit)
+			var page webhooks.HistoryPage
+			event := r.URL.Query().Get("event_id")
+			if event == "" {
+				page, err = s.WebhookAdmin.DeliveryHistory(r.Context(), p.Workspace, segments[2], after, limit)
+			} else {
+				if !storage.ValidName(event) {
+					fail(w, 400, errors.New("invalid event ID"))
+					return
+				}
+				history, ok := s.WebhookAdmin.(interface {
+					EventDeliveryHistory(context.Context, string, string, string, int64, int) (webhooks.HistoryPage, error)
+				})
+				if !ok {
+					fail(w, 503, errors.New("filtered webhook history unavailable"))
+					return
+				}
+				page, err = history.EventDeliveryHistory(r.Context(), p.Workspace, segments[2], event, after, limit)
+			}
 			if err != nil {
 				s.internal(w, err)
 				return
@@ -581,6 +602,10 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request, p metadata.Princ
 }
 
 func (s *Server) group(w http.ResponseWriter, r *http.Request, p metadata.Principal, topic string, parts []string) {
+	if len(parts) == 4 && r.Method == "GET" {
+		s.listGroups(w, r, p, topic)
+		return
+	}
 	if len(parts) == 4 && r.Method == "POST" {
 		var req struct {
 			Name  string `json:"name"`
