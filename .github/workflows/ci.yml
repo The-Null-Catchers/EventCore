@@ -23,7 +23,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Enforce organization English policy
-        uses: The-Null-Catchers/.github/.github/actions/english-policy-check@7605ad8591ad02f869b48cf0b0e9e75ca5c6fba4
+        uses: The-Null-Catchers/.github/.github/actions/english-policy-check@cd21e11d2e18ff09b903f44e6a849b90b29413e2
         with:
           base-sha: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
           head-sha: ${{ github.event.pull_request.head.sha || github.sha }}
